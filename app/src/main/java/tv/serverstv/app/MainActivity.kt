@@ -53,8 +53,8 @@ class MainActivity : Activity() {
 
     private val vpnReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            val state = intent?.getStringExtra(XrayVpnService.EXTRA_STATUS) ?: return
-            val detail = intent.getStringExtra(XrayVpnService.EXTRA_DETAIL).orEmpty()
+            val state = intent?.getStringExtra(SingBoxVpnService.EXTRA_STATUS) ?: return
+            val detail = intent.getStringExtra(SingBoxVpnService.EXTRA_DETAIL).orEmpty()
             runOnUiThread { showVpnState(state, detail) }
         }
     }
@@ -66,7 +66,7 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.rgb(9, 11, 15)
         buildInterface()
 
-        val filter = IntentFilter(XrayVpnService.ACTION_STATUS)
+        val filter = IntentFilter(SingBoxVpnService.ACTION_STATUS)
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(vpnReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
@@ -227,14 +227,13 @@ class MainActivity : Activity() {
             val item = raw as? JSONObject
                 ?: throw IllegalStateException("Сервер №${index + 1}: ожидался JSON-объект")
             val config = findConfig(item)
-                ?: throw IllegalStateException("Сервер №${index + 1}: не найдена конфигурация Xray")
+                ?: throw IllegalStateException("Сервер №${index + 1}: не найдена конфигурация")
             val outbounds = config.optJSONArray("outbounds")
             if (outbounds == null || outbounds.length() == 0) {
                 throw IllegalStateException("Сервер №${index + 1}: отсутствуют outbounds")
             }
             val outbound = outbounds.optJSONObject(0)
-            val protocol = outbound?.optString("protocol").orEmpty()
-                .ifBlank { "Xray" }.uppercase()
+            val protocol = firstNonBlank(outbound?.optString("protocol").orEmpty(), outbound?.optString("type").orEmpty(), "Xray").uppercase()
             val name = firstNonBlank(
                 item.optString("remarks"), item.optString("name"),
                 item.optString("server_name"), item.optString("title"),
@@ -350,8 +349,8 @@ class MainActivity : Activity() {
 
     private fun toggleVpn() {
         if (connected) {
-            startService(Intent(this, XrayVpnService::class.java).apply {
-                action = XrayVpnService.ACTION_STOP
+            startService(Intent(this, SingBoxVpnService::class.java).apply {
+                action = SingBoxVpnService.ACTION_STOP
             })
             return
         }
@@ -381,8 +380,8 @@ class MainActivity : Activity() {
             if (statusText.text.toString() == "Подключение…") {
                 showVpnState("error", "VPN-служба не ответила за 60 секунд. Попробуй подключиться ещё раз.")
                 try {
-                    startService(Intent(this, XrayVpnService::class.java).apply {
-                        action = XrayVpnService.ACTION_STOP
+                    startService(Intent(this, SingBoxVpnService::class.java).apply {
+                        action = SingBoxVpnService.ACTION_STOP
                     })
                 } catch (_: Exception) { }
             }
@@ -390,9 +389,9 @@ class MainActivity : Activity() {
         connectionTimeout = timeout
         mainHandler.postDelayed(timeout, 60_000L)
 
-        val intent = Intent(this, XrayVpnService::class.java).apply {
-            action = XrayVpnService.ACTION_START
-            putExtra(XrayVpnService.EXTRA_CONFIG, config)
+        val intent = Intent(this, SingBoxVpnService::class.java).apply {
+            action = SingBoxVpnService.ACTION_START
+            putExtra(SingBoxVpnService.EXTRA_CONFIG, config)
         }
         try {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
