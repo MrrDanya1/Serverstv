@@ -48,7 +48,7 @@ class SingBoxVpnService : VpnService(), PlatformInterface, CommandServerHandler 
 
     private fun startBox(source: String) {
         try {
-            stopCore()
+            stopCore(removeNotification = false)
             stopping = false
             val config = SingBoxConfig.fromStoredConfig(source)
             currentConfig = config
@@ -86,7 +86,7 @@ class SingBoxVpnService : VpnService(), PlatformInterface, CommandServerHandler 
         }
     }
 
-    private fun stopCore() {
+    private fun stopCore(removeNotification: Boolean = true) {
         stopping = true
         val server = commandServer
         commandServer = null
@@ -95,7 +95,7 @@ class SingBoxVpnService : VpnService(), PlatformInterface, CommandServerHandler 
             runCatching { server.close() }
         }
         closeTun()
-        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        if (removeNotification) runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
     }
 
     private fun stopBox() {
@@ -231,6 +231,7 @@ class SingBoxVpnService : VpnService(), PlatformInterface, CommandServerHandler 
     }
 
     override fun serviceStop() {
+        if (stopping) return
         closeTun()
         sendStatus("disconnected", "Отключено")
         stopSelf()
