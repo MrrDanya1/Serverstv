@@ -20,7 +20,7 @@
             </intent-filter>
         </activity>
         <service
-            android:name=".XrayVpnService"
+            android:name=".SingBoxVpnService"
             android:permission="android.permission.BIND_VPN_SERVICE"
             android:exported="false"
             android:process=":vpn"
