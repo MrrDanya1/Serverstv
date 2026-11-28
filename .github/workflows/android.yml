@@ -28,43 +28,25 @@ jobs:
         with:
           gradle-version: 8.9
 
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.27.3'
-          cache: false
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.x'
-
-      - name: Install Android SDK and NDK
+      - name: Install Android SDK
         shell: bash
         run: |
           set -e
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager not found under $ANDROID_HOME/cmdline-tools"
-            exit 1
-          fi
-          echo "Using $SDKMANAGER"
+          test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
-          test -d "$ANDROID_HOME/ndk/27.2.12479018"
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Build official libXray Android AAR
+      - name: Download sing-box libbox Android library
         shell: bash
         run: |
-          git clone --depth 1 https://github.com/XTLS/libXray.git /tmp/libxray
-          cd /tmp/libxray
-          python3 build/main.py android
-          AAR="$(find . -type f -name '*.aar' -print -quit)"
-          test -n "$AAR"
-          mkdir -p "$GITHUB_WORKSPACE/app/libs"
-          cp "$AAR" "$GITHUB_WORKSPACE/app/libs/libxray.aar"
-          ls -lh "$GITHUB_WORKSPACE/app/libs/libxray.aar"
+          set -euo pipefail
+          mkdir -p app/libs
+          curl -fL --retry 3 --retry-delay 2 \
+            https://github.com/singbox-android/libbox/releases/download/1.14.4/libbox.aar \
+            -o app/libs/libbox.aar
+          unzip -t app/libs/libbox.aar >/dev/null
+          ls -lh app/libs/libbox.aar
 
       - name: Build APK
         run: gradle --no-daemon assembleDebug
@@ -81,6 +63,6 @@ jobs:
         with:
           tag_name: build-${{ github.run_number }}
           name: ServersTV build #${{ github.run_number }}
-          body: Автоматическая сборка ServersTV. APK можно скачать в разделе Assets ниже.
+          body: Автоматическая сборка ServersTV с движком sing-box. APK можно скачать в разделе Assets ниже.
           files: app/build/outputs/apk/debug/app-debug.apk
           fail_on_unmatched_files: true
